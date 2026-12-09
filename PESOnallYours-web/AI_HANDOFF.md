@@ -8,7 +8,7 @@ Guide for teammates building **Smart Entry** (Add Transaction modal) and **AI Co
 
 | Piece | Location | Purpose |
 |-------|----------|---------|
-| Serverless function | `api/ai.js` | Vercel endpoint: `POST /api/ai` — calls Anthropic |
+| Serverless function | `api/ai.js` | Vercel endpoint: `POST /api/ai` — calls Google Gemini |
 | Client helper | `js/lib/ai.js` | `parseTransaction(text)`, `getCoachAdvice(summary)` + local fallbacks |
 | Smart Entry UI | `js/components/TransactionForm.js` | `<div id="smart-entry-slot">` — input + Parse button |
 | AI Coach UI | `js/pages/Dashboard.js` | `<div id="ai-coach-card">` — advice, warnings, suggestions |
@@ -83,8 +83,8 @@ Guide for teammates building **Smart Entry** (Add Transaction modal) and **AI Co
 
 | Variable | Value | Notes |
 |----------|-------|-------|
-| `ANTHROPIC_API_KEY` | `sk-ant-...` | From https://console.anthropic.com/ — **never in repo** |
-| `AI_MODEL` | `claude-3-5-haiku-20241022` | Optional; defaults to Haiku (cheap & fast) |
+| `GEMINI_API_KEY` | `AIza...` | Free key from https://aistudio.google.com/apikey — **never in repo** |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Optional; defaults to `gemini-3.8-flash`. Use any model your key can access |
 
 **Never** commit these. Never put them in client-side code. They only exist in Vercel → Settings → Environment Variables.
 
@@ -104,7 +104,7 @@ Guide for teammates building **Smart Entry** (Add Transaction modal) and **AI Co
 
 ### `api/ai.js` — Serverless Function
 - `POST /api/ai` with `{ mode, text?, summary? }`
-- Calls Anthropic SDK when `ANTHROPIC_API_KEY` is set
+- Calls the Gemini REST API (plain `fetch`) when `GEMINI_API_KEY` is set
 - Falls back to `parseLocal()` / `coachLocal()` on any error
 - CORS enabled for local `npx serve` testing
 
@@ -214,7 +214,7 @@ Add more summary fields by updating:
 
 - API integration: check `api/ai.js` console logs in Vercel Functions tab
 - Client errors: browser console → look for `[ai]` prefix
-- Prompt tuning: test in Anthropic Console first, then paste into `api/ai.js`
+- Prompt tuning: test in Google AI Studio first, then paste into `api/ai.js`
 
 Good luck! 🚀
 
@@ -222,8 +222,9 @@ Good luck! 🚀
 
 ## Final Implementation Notes
 
-- **No SDK.** `api/ai.js` calls `https://api.anthropic.com/v1/messages` with `fetch` and forces a tool call (`record_transaction` / `give_tips`) so the model always returns valid JSON. No `package.json` dependency needed. (The old stub used a `createClient` import that does not exist in the SDK.)
-- **Model:** default `claude-haiku-5-5`. The old `claude-3-5-haiku-20241022` default is retired.
+- **No SDK.** `api/ai.js` calls `https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent` with `fetch`, sends the key in the `x-goog-api-key` header, and asks for JSON using `responseMimeType` + `responseSchema`. Output is still validated by `sanitizeParsed` / `sanitizeCoach`. No `package.json` dependency needed.
+- **Model:** default `gemini-3.8-flash`, overridable with `GEMINI_MODEL`. Model names change often, so if requests start failing with 404, pick a current free-tier model in Google AI Studio.
+- **Privacy:** on Google's free tier, prompts and responses may be used to improve Google's products. Smart Entry sends only the sentence the user typed; the Coach sends only aggregate numbers. Do not type real personal or financial details during the demo.
 - **One shared brain:** `js/lib/aiShared.js` holds the offline parser, coach rules, and validators. Both the browser and `api/ai.js` import it, so the fallback matches the server.
 - **Dates:** the browser sends its local `today`, so "yesterday" is correct in Philippine time (not UTC).
 - **Validation:** model output is never trusted. Unknown categories, bad dates, negative amounts, and wrong-type categories are corrected in `sanitizeParsed()`.

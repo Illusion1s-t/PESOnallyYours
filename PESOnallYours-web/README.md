@@ -68,8 +68,8 @@ npm test
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| `ANTHROPIC_API_KEY` | From https://console.anthropic.com/ | For AI features only |
-| `AI_MODEL` | e.g., `claude-haiku-5-5` | Optional (defaults to `claude-haiku-5-5`) |
+| `GEMINI_API_KEY` | Free key from https://aistudio.google.com/apikey | For AI features only |
+| `GEMINI_MODEL` | e.g., `gemini-3.8-flash` | Optional (defaults to `gemini-3.8-flash`; use any model your key can access) |
 
 6. **Deploy** — the `api/` folder is automatically detected as serverless functions.
 

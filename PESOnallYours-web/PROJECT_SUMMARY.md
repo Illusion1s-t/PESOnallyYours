@@ -26,7 +26,7 @@
 | `/members` | Members.js | ✅ Complete | Admin-only list, invite-by-email modal |
 | `/notifications` | Notifications.js | ✅ Complete | Reminder toggles + history list |
 | `/settings` | Settings.js | ✅ Complete | Defaults, demo reset, version, role switcher |
-| `/api/ai` | api/ai.js | ✅ Complete | Claude via fetch (no SDK); offline fallback; set `ANTHROPIC_API_KEY` on Vercel |
+| `/api/ai` | api/ai.js | ✅ Complete | Google Gemini via fetch (no SDK); offline fallback; set `GEMINI_API_KEY` on Vercel |
 
 **Legend:** ✅ Complete = verified working · 🟡 Stubbed = structure in place, needs API key to fully work · ❌ Missing = not implemented
 
@@ -37,7 +37,7 @@
 1. **No .gitignore originally** — now added (covers node_modules, .env*, dist, .vercel, screenshots, OS/editor files)
 2. **Old React reference in `_reference/`** — moved to `archive/react-reference/` (not part of the app)
 3. **No API keys in repo** — verified clean; `.env.example` has variable names only
-4. **AI features need Vercel deploy** — local `npx serve` uses fallback parsers; full AI needs `ANTHROPIC_API_KEY` in Vercel
+4. **AI features need Vercel deploy** — local `npx serve` uses fallback parsers; full AI needs `GEMINI_API_KEY` in Vercel
 5. **Single `master` branch** — should be `main` for team workflow (see CONTRIBUTING.md)
 6. **No README/CONTRIBUTING/AI_HANDOFF** — now created
 
@@ -90,4 +90,4 @@ npx serve .           # http://localhost:3000
 npm test              # verify logic
 ```
 
-For AI features: deploy to Vercel, add `ANTHROPIC_API_KEY` and `AI_MODEL` in Vercel dashboard.
+For AI features: deploy to Vercel, add `GEMINI_API_KEY` and optionally `GEMINI_MODEL` in Vercel dashboard.

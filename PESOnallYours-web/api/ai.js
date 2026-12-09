@@ -4,12 +4,12 @@
  * parse : { mode: "parse", text, today }      -> { type, amount, category, eventTag, notes, date, source }
  * coach : { mode: "coach", summary }          -> { advice, warnings[], suggestions[], source }
  *
- * `source` is "ai" when Claude answered, "offline" when the local rules did.
+ * `source` is "ai" when Gemini answered, "offline" when the local rules did.
  * The function never throws at the user: any failure returns the offline answer.
  *
  * Env vars (Vercel dashboard only, never in the repo):
- *   ANTHROPIC_API_KEY  required for AI answers
- *   AI_MODEL           optional, defaults to claude-haiku-5-5
+ *   GEMINI_API_KEY  required for AI answers (free key from https://aistudio.google.com/apikey)
+ *   GEMINI_MODEL    optional, defaults to gemini-3.8-flash (pick any model your key can use)
  *
  * Uses plain fetch, so there is no SDK dependency and no build step.
  */
@@ -19,39 +19,31 @@ import {
   coachLocal, sanitizeSummary, sanitizeCoach,
 } from '../js/lib/aiShared.js';
 
-const API_URL = 'https://api.anthropic.com/v1/messages';
-const DEFAULT_MODEL = 'claude-haiku-5-5';
-const TIMEOUT_MS = 8000;
+const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+const DEFAULT_MODEL = 'gemini-3.8-flash';
+const TIMEOUT_MS = 7000;
 
-const PARSE_TOOL = {
-  name: 'record_transaction',
-  description: 'Record the transaction described by the user.',
-  input_schema: {
-    type: 'object',
-    properties: {
-      type: { type: 'string', enum: ['income', 'expense'] },
-      amount: { type: 'number', description: 'Amount in pesos. 0 if the text states no amount.' },
-      category: { type: 'string', enum: [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES] },
-      eventTag: { type: 'string', description: 'Event or project the money belongs to, e.g. "Foundation Week". Empty string if none.' },
-      notes: { type: 'string', description: 'Short description of the item, max 80 characters.' },
-      date: { type: 'string', description: 'YYYY-MM-DD, resolved from relative words like "yesterday" or "kahapon".' },
-    },
-    required: ['type', 'amount', 'category', 'eventTag', 'notes', 'date'],
+const PARSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    type: { type: 'STRING', enum: ['income', 'expense'] },
+    amount: { type: 'NUMBER', description: 'Amount in pesos. 0 if the text states no amount.' },
+    category: { type: 'STRING', enum: [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES] },
+    eventTag: { type: 'STRING', description: 'Event or project the money belongs to, e.g. "Foundation Week". Empty string if none.' },
+    notes: { type: 'STRING', description: 'Short description of the item, max 80 characters.' },
+    date: { type: 'STRING', description: 'YYYY-MM-DD, resolved from relative words like "yesterday" or "kahapon".' },
   },
+  required: ['type', 'amount', 'category', 'eventTag', 'notes', 'date'],
 };
 
-const COACH_TOOL = {
-  name: 'give_tips',
-  description: 'Give short money tips for the group.',
-  input_schema: {
-    type: 'object',
-    properties: {
-      advice: { type: 'string', description: 'One or two plain sentences summarising the month.' },
-      warnings: { type: 'array', items: { type: 'string' }, description: 'Up to 3 real concerns. Empty array if none.' },
-      suggestions: { type: 'array', items: { type: 'string' }, description: 'Exactly 2 or 3 concrete next steps.' },
-    },
-    required: ['advice', 'warnings', 'suggestions'],
+const COACH_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    advice: { type: 'STRING', description: 'One or two plain sentences summarising the month.' },
+    warnings: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Up to 3 real concerns. Empty array if none.' },
+    suggestions: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Exactly 2 or 3 concrete next steps.' },
   },
+  required: ['advice', 'warnings', 'suggestions'],
 };
 
 const parseSystem = today => `You turn one casual message from a Filipino student-org treasurer into a transaction record.
@@ -81,32 +73,36 @@ function rateLimited(ip) {
   return recent.length > 20;
 }
 
-async function callClaude({ system, tool, content, maxTokens }) {
+async function callGemini({ system, schema, content, maxTokens }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
   try {
-    const res = await fetch(API_URL, {
+    const res = await fetch(`${API_BASE}/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
       signal: ctrl.signal,
       headers: {
         'content-type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
-        'anthropic-version': '2023-06-01',
+        'x-goog-api-key': process.env.GEMINI_API_KEY,
       },
       body: JSON.stringify({
-        model: process.env.AI_MODEL || DEFAULT_MODEL,
-        max_tokens: maxTokens,
-        system,
-        tools: [tool],
-        tool_choice: { type: 'tool', name: tool.name },
-        messages: [{ role: 'user', content }],
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: content }] }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: maxTokens,
+          responseMimeType: 'application/json',
+          responseSchema: schema,
+        },
       }),
     });
-    if (!res.ok) throw new Error(`Anthropic HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const data = await res.json();
-    const block = (data.content || []).find(b => b.type === 'tool_use');
-    if (!block) throw new Error('No tool_use block in response');
-    return block.input;
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const text = parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim();
+    if (!text) throw new Error('Empty Gemini response');
+    // Strip code fences in case the model adds them despite JSON mode.
+    return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
   } finally {
     clearTimeout(timer);
   }
@@ -136,9 +132,9 @@ export default async function handler(req, res) {
     const today = isValidDateString(body.today) ? body.today : new Date().toISOString().slice(0, 10);
     const offline = () => res.json({ ...sanitizeParsed(parseLocal(text, today), today), source: 'offline' });
 
-    if (!process.env.ANTHROPIC_API_KEY || limited) return offline();
+    if (!process.env.GEMINI_API_KEY || limited) return offline();
     try {
-      const input = await callClaude({ system: parseSystem(today), tool: PARSE_TOOL, content: text, maxTokens: 300 });
+      const input = await callGemini({ system: parseSystem(today), schema: PARSE_SCHEMA, content: text, maxTokens: 1024 });
       return res.json({ ...sanitizeParsed(input, today), source: 'ai' });
     } catch (e) {
       console.error('[api/ai] parse failed:', e.message);
@@ -149,9 +145,9 @@ export default async function handler(req, res) {
   // coach: only whitelisted aggregate fields ever reach the model
   const summary = sanitizeSummary(body.summary);
   const offline = () => res.json({ ...coachLocal(summary), source: 'offline' });
-  if (!process.env.ANTHROPIC_API_KEY || limited) return offline();
+  if (!process.env.GEMINI_API_KEY || limited) return offline();
   try {
-    const input = await callClaude({ system: COACH_SYSTEM, tool: COACH_TOOL, content: JSON.stringify(summary), maxTokens: 500 });
+    const input = await callGemini({ system: COACH_SYSTEM, schema: COACH_SCHEMA, content: JSON.stringify(summary), maxTokens: 1024 });
     const clean = sanitizeCoach(input);
     if (!clean) return offline();
     return res.json({ ...clean, source: 'ai' });
