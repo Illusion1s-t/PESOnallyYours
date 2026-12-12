@@ -20,7 +20,7 @@ import {
 } from '../js/lib/aiShared.js';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-const DEFAULT_MODEL = 'gemini-3.8-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 8000;
 
 const PARSE_SCHEMA = {
