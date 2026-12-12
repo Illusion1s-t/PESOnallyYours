@@ -82,8 +82,13 @@ export function extractDate(text, today) {
   return today;
 }
 
-const INCOME_HINT = /\b(received|receive|got|collected|collect|income|contribution|contributions|dues|donation|donated|sponsor|sponsorship|raised|sold|nakuha|nakolekta|tinanggap|dumating|binayaran|nagbayad ng dues|kita)\b/;
+const INCOME_HINT = /\b(received|receive|got|collected|collect|income|earned|earn|contribution|contributions|dues|donation|donated|sponsor|sponsorship|raised|sold|gift|gifted|allowance|salary|sahod|aguinaldo|regalo|padala|pinadala|inabot|nakuha|nakolekta|tinanggap|dumating|binayaran|nagbayad ng dues|kita|kinita|nabenta)\b/;
 const EXPENSE_HINT = /\b(paid|pay|bought|buy|spent|spend|expense|cost|purchased|bayad|binayad|nagbayad|bili|binili|gastos|ginastos)\b/;
+// Explicit direction words beat everything else: "money in, 500 ..." / "cash out 200 ...".
+const EXPLICIT_IN = /\b(money|cash)\s*[- ]?\s*in\b/;
+const EXPLICIT_OUT = /\b(money|cash)\s*[- ]?\s*out\b/;
+// "from <someone>" usually means money coming in, but only when nothing else says otherwise.
+const WEAK_INCOME = /\b(from|galing kay|galing sa|mula kay|mula sa|kay ninong|ninong|ninang|tita|tito|lola|lolo|nanay|tatay|mama|papa)\b/;
 
 const EXPENSE_RULES = [
   ['Food', /\b(food|snack|snacks|meal|meals|lunch|dinner|breakfast|merienda|eat|water|drinks?|pizza|rice|kain|pagkain|baon)\b/],
@@ -92,6 +97,7 @@ const EXPENSE_RULES = [
   ['Marketing', /\b(tarp|tarpaulin|poster|posters|flyer|flyers|banner|tarpulin|print|printing|promo|ads?|marketing|shirt|shirts|tshirt|lanyard|id lace)\b/],
   ['Supplies', /\b(suppl(?:y|ies)|material|materials|paper|bond paper|ink|marker|markers|glue|tape|cartolina|pen|pens|folder|folders|extension|suplay)\b/],
   ['Utilities', /\b(utilit(?:y|ies)|electric|electricity|water bill|internet|wifi|wi-fi|load|meralco|bill|bills|kuryente|tubig)\b/],
+  ['Miscellaneous', /\b(misc|miscellaneous|others?|iba pa|sari-?sari)\b/],
 ];
 
 const INCOME_RULES = [
@@ -123,10 +129,12 @@ function titleCase(s) {
 /** Short note: the item described, without the amount/date noise. */
 function extractNotes(text) {
   let t = String(text || '').trim();
-  t = t.replace(/\b(paid|bought|spent|received|got|collected|nakuha|nagbayad|binili|bayad)\b/gi, '')
+  t = t.replace(/\b(money|cash)\s*[- ]?\s*(in|out)\b[\s,:;-]*/gi, '')
+    .replace(/\b(paid|bought|spent|received|got|collected|nakuha|nagbayad|binili|bayad)\b/gi, '')
     .replace(/(?:₱|php)?\s*\d[\d,]*(?:\.\d+)?\s*k?\b/gi, '')
     .replace(/\b(yesterday|today|kahapon|ngayon|kanina|kagabi)\b/gi, '')
     .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s,.:;-]+/, '')
     .replace(/^\s*(for|para sa|ng|sa)\s+/i, '')
     .trim();
   return (t || String(text || '').trim()).slice(0, 200);
@@ -141,9 +149,13 @@ function extractNotes(text) {
 export function parseLocal(text, today) {
   const raw = String(text || '').slice(0, MAX_TEXT_LENGTH);
   const lower = raw.toLowerCase();
-  const incomeScore = INCOME_HINT.test(lower);
-  const expenseScore = EXPENSE_HINT.test(lower);
-  const type = incomeScore && !expenseScore ? 'income' : 'expense';
+  const expenseCategoryHit = EXPENSE_RULES.some(([, re]) => re.test(lower));
+  let type;
+  if (EXPLICIT_IN.test(lower) && !EXPLICIT_OUT.test(lower)) type = 'income';
+  else if (EXPLICIT_OUT.test(lower) && !EXPLICIT_IN.test(lower)) type = 'expense';
+  else if (INCOME_HINT.test(lower) && !EXPENSE_HINT.test(lower)) type = 'income';
+  else if (WEAK_INCOME.test(lower) && !EXPENSE_HINT.test(lower) && !expenseCategoryHit) type = 'income';
+  else type = 'expense';
   const category = type === 'income'
     ? matchCategory(INCOME_RULES, lower, 'Other Income')
     : matchCategory(EXPENSE_RULES, lower, 'Other Expense');

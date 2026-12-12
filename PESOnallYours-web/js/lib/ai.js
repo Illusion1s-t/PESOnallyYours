@@ -51,6 +51,7 @@ export async function parseTransaction(text) {
   const today = todayString();
   try {
     const data = await post({ mode: 'parse', text: clean, today });
+    if (data.source !== 'ai') console.info('[ai] server used offline parser. Reason:', data.reason || 'unknown');
     return { ...sanitizeParsed(data, today), source: data.source === 'ai' ? 'ai' : 'offline' };
   } catch (e) {
     console.warn('[ai] parseTransaction using local fallback:', e.message);
@@ -65,6 +66,7 @@ export async function parseTransaction(text) {
 export async function getCoachAdvice(summary) {
   try {
     const data = await post({ mode: 'coach', summary });
+    if (data.source !== 'ai') console.info('[ai] server used offline coach. Reason:', data.reason || 'unknown');
     const clean = sanitizeCoach(data);
     if (!clean) throw new Error('Bad coach shape');
     return { ...clean, source: data.source === 'ai' ? 'ai' : 'offline' };

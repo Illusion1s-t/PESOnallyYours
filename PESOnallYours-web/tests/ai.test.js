@@ -75,3 +75,29 @@ test('coachLocal and sanitizeCoach', () => {
   assert.equal(sanitizeCoach({ advice: '', suggestions: [] }), null);
   assert.equal(sanitizeCoach({ advice: 'ok', suggestions: ['a', 'b', 'c', 'd'] }).suggestions.length, 3);
 });
+
+// --- Smart Entry offline parser: direction words and Taglish ---
+import { parseLocal as _pl } from '../js/lib/aiShared.js';
+import test2 from 'node:test';
+import assert2 from 'node:assert/strict';
+const T = '2026-12-12';
+test2('offline: "money in, 500 from my ninong" is income', () => {
+  const r = _pl('money in, 500 from my ninong', T);
+  assert2.equal(r.type, 'income'); assert2.equal(r.amount, 500);
+  assert2.ok(!/money in/i.test(r.notes), r.notes);
+});
+test2('offline: "money out 200 for snacks" is expense', () => {
+  const r = _pl('money out 200 for snacks', T);
+  assert2.equal(r.type, 'expense'); assert2.equal(r.category, 'Food');
+});
+test2('offline: allowance / gift / aguinaldo are income', () => {
+  for (const t of ['got 1000 allowance', 'received gift 300', 'aguinaldo 2000']) assert2.equal(_pl(t, T).type, 'income', t);
+});
+test2('offline: "bought snacks from jollibee 200" stays expense', () => {
+  assert2.equal(_pl('bought snacks from jollibee 200', T).type, 'expense');
+  assert2.equal(_pl('snacks from jollibee 200', T).type, 'expense');
+});
+test2('offline: "500 for miscellaneous" maps to Miscellaneous', () => {
+  const r = _pl('500 for miscellaneous', T);
+  assert2.equal(r.type, 'expense'); assert2.equal(r.category, 'Miscellaneous');
+});

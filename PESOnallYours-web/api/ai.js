@@ -113,6 +113,10 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   if (req.method === 'OPTIONS') return res.status(200).end();
+  // Open /api/ai in a browser to see whether the key is configured (never reveals the key).
+  if (req.method === 'GET') {
+    return res.json({ ok: true, aiConfigured: Boolean(process.env.GEMINI_API_KEY), model: process.env.GEMINI_MODEL || DEFAULT_MODEL });
+  }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   let body = req.body;
@@ -130,29 +134,31 @@ export default async function handler(req, res) {
     if (!text) return res.status(400).json({ error: 'Missing text.' });
     // The client sends its own local date so "yesterday" is right in Manila, not UTC.
     const today = isValidDateString(body.today) ? body.today : new Date().toISOString().slice(0, 10);
-    const offline = () => res.json({ ...sanitizeParsed(parseLocal(text, today), today), source: 'offline' });
+    const offline = (reason = 'unknown') => res.json({ ...sanitizeParsed(parseLocal(text, today), today), source: 'offline', reason });
 
-    if (!process.env.GEMINI_API_KEY || limited) return offline();
+    if (!process.env.GEMINI_API_KEY) return offline('no_api_key');
+    if (limited) return offline('rate_limited');
     try {
       const input = await callGemini({ system: parseSystem(today), schema: PARSE_SCHEMA, content: text, maxTokens: 1024 });
       return res.json({ ...sanitizeParsed(input, today), source: 'ai' });
     } catch (e) {
       console.error('[api/ai] parse failed:', e.message);
-      return offline();
+      return offline(String(e.message).slice(0, 120));
     }
   }
 
   // coach: only whitelisted aggregate fields ever reach the model
   const summary = sanitizeSummary(body.summary);
-  const offline = () => res.json({ ...coachLocal(summary), source: 'offline' });
-  if (!process.env.GEMINI_API_KEY || limited) return offline();
+  const offline = (reason = 'unknown') => res.json({ ...coachLocal(summary), source: 'offline', reason });
+  if (!process.env.GEMINI_API_KEY) return offline('no_api_key');
+  if (limited) return offline('rate_limited');
   try {
     const input = await callGemini({ system: COACH_SYSTEM, schema: COACH_SCHEMA, content: JSON.stringify(summary), maxTokens: 1024 });
     const clean = sanitizeCoach(input);
-    if (!clean) return offline();
+    if (!clean) return offline('bad_model_output');
     return res.json({ ...clean, source: 'ai' });
   } catch (e) {
     console.error('[api/ai] coach failed:', e.message);
-    return offline();
+    return offline(String(e.message).slice(0, 120));
   }
 }
