@@ -14,7 +14,7 @@ import {
 export { buildCoachSummary, coachLocal };
 
 const API_URL = '/api/ai';
-const CLIENT_TIMEOUT_MS = 9000;
+const CLIENT_TIMEOUT_MS = 11000; // a little longer than the server's 8s so its answer can arrive
 
 async function post(payload) {
   const ctrl = new AbortController();

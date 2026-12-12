@@ -10,6 +10,7 @@ export const Login = {
       <div class="auth-page">
         <div class="card auth-card">
           <div class="auth-header">
+            <img class="auth-logo" src="assets/logo.svg" alt="PESOnally Yours" width="56" height="56">
             <h1 class="auth-title">Welcome Back</h1>
             <p class="auth-subtitle">Sign in to your PESOnally Yours account</p>
           </div>
@@ -25,7 +26,6 @@ export const Login = {
             <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: var(--space-2);">Sign In</button>
           </form>
           <p class="auth-footer">Don't have an account? <a href="#/register">Create one</a></p>
-          <p class="auth-footer" style="margin-top: var(--space-3); font-size: 0.75rem; color: var(--color-fg-subtle);">Demo: any email / any password</p>
         </div>
       </div>
     `;

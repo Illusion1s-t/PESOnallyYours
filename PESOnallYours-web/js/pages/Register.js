@@ -10,6 +10,7 @@ export const Register = {
       <div class="auth-page">
         <div class="card auth-card">
           <div class="auth-header">
+            <img class="auth-logo" src="assets/logo.svg" alt="PESOnally Yours" width="56" height="56">
             <h1 class="auth-title">Create Account</h1>
             <p class="auth-subtitle">Join PESOnally Yours and start tracking together</p>
           </div>

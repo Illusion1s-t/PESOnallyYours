@@ -20,11 +20,7 @@ const MOON_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
   <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
 </svg>`;
 
-const BRAND_ICON = `<svg class="header-brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-  <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-  <path d="M2 17l10 5 10-5"/>
-  <path d="M2 12l10 5 10-5"/>
-</svg>`;
+const BRAND_ICON = `<img class="header-brand-icon" src="assets/logo.svg" alt="" width="28" height="28">`;
 
 export const Header = {
   render() {

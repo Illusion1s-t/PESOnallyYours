@@ -5,7 +5,7 @@ import { escapeHTML } from '../lib/format.js';
 
 const SLIDES = [
   {
-    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>`,
+    icon: `<img class="onboarding-hero-logo" src="assets/logo.svg" alt="PESOnally Yours" width="80" height="80">`,
     title: 'Track Together',
     text: 'Share expenses, budgets, and goals with your household or group. Everyone sees the full picture in real time.',
   },

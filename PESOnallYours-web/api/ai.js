@@ -21,7 +21,7 @@ import {
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const DEFAULT_MODEL = 'gemini-3.8-flash';
-const TIMEOUT_MS = 7000;
+const TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 8000;
 
 const PARSE_SCHEMA = {
   type: 'OBJECT',
@@ -74,38 +74,61 @@ function rateLimited(ip) {
 }
 
 async function callGemini({ system, schema, content, maxTokens }) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
-  try {
-    const res = await fetch(`${API_BASE}/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      signal: ctrl.signal,
-      headers: {
-        'content-type': 'application/json',
-        'x-goog-api-key': process.env.GEMINI_API_KEY,
-      },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: content }] }],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: maxTokens,
-          responseMimeType: 'application/json',
-          responseSchema: schema,
+  const level = (process.env.GEMINI_THINKING_LEVEL || 'minimal').toLowerCase();
+  const deadline = Date.now() + TIMEOUT_MS;
+
+  // Gemini 3 models "think" before answering by default, which is slow. We only need
+  // quick extraction, so ask for minimal thinking. If the model rejects the setting
+  // (HTTP 400), retry once without it inside the same time budget.
+  const attempt = async (useThinking) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), Math.max(1000, deadline - Date.now()));
+    try {
+      const generationConfig = {
+        temperature: 0.2,
+        maxOutputTokens: maxTokens,
+        responseMimeType: 'application/json',
+        responseSchema: schema,
+      };
+      if (useThinking && level !== 'off') generationConfig.thinkingConfig = { thinkingLevel: level };
+      const res = await fetch(`${API_BASE}/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: {
+          'content-type': 'application/json',
+          'x-goog-api-key': process.env.GEMINI_API_KEY,
         },
-      }),
-    });
-    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    const data = await res.json();
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const text = parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim();
-    if (!text) throw new Error('Empty Gemini response');
-    // Strip code fences in case the model adds them despite JSON mode.
-    return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-  } finally {
-    clearTimeout(timer);
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ text: content }] }],
+          generationConfig,
+        }),
+      });
+      if (!res.ok) {
+        const err = new Error(`Gemini HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+        err.status = res.status;
+        throw err;
+      }
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  let data;
+  try {
+    data = await attempt(true);
+  } catch (e) {
+    if (e.status === 400 && level !== 'off' && Date.now() < deadline - 1500) data = await attempt(false);
+    else throw e;
   }
+
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  const text = parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim();
+  if (!text) throw new Error('Empty Gemini response');
+  // Strip code fences in case the model adds them despite JSON mode.
+  return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
 }
 
 export default async function handler(req, res) {

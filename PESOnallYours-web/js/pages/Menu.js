@@ -79,7 +79,7 @@ export const Menu = {
   mount(root) {
     root.querySelector('#logout-btn').addEventListener('click', () => {
       // In a real app, this would clear auth state
-      toast.info('Logged out (demo)');
+      toast.info('Logged out');
       navigate('#/onboarding');
     });
   },

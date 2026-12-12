@@ -439,7 +439,7 @@ img { max-width: 100%; height: auto; display: block; }
   color: var(--color-fg);
   text-decoration: none;
 }
-.header-brand-icon { width: 28px; height: 28px; color: var(--color-income); }
+.header-brand-icon { width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 2px 8px rgba(0, 0, 0, 0.25); }
 .header-group { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-md); font-size: 0.8125rem; color: var(--color-fg-muted); cursor: pointer; }
 .header-group:hover { border-color: var(--color-border-focus); color: var(--color-fg); }
 .header-group-icon { width: 16px; height: 16px; }
@@ -600,6 +600,7 @@ body.fullscreen #app { padding: 0; }
 }
 .onboarding-slide-content { max-width: 360px; }
 .onboarding-slide-icon { width: 80px; height: 80px; color: var(--color-income); margin: 0 auto var(--space-6); }
+.onboarding-hero-logo { display: block; width: 80px; height: 80px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); }
 .onboarding-slide-title { font-size: 1.75rem; margin-bottom: var(--space-3); }
 .onboarding-slide-text { color: var(--color-fg-muted); font-size: 1rem; line-height: 1.6; margin-bottom: 0; }
 .onboarding-dots {
@@ -643,6 +644,7 @@ body.fullscreen #app { padding: 0; }
 .auth-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: var(--space-4); }
 .auth-card { width: 100%; max-width: 400px; }
 .auth-header { text-align: center; margin-bottom: var(--space-6); }
+.auth-logo { display: block; width: 56px; height: 56px; margin: 0 auto var(--space-4); border-radius: 14px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); }
 .auth-title { font-size: 1.5rem; margin-bottom: var(--space-2); }
 .auth-subtitle { color: var(--color-fg-muted); }
 .auth-form { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -990,17 +992,6 @@ a.list-row:hover { text-decoration: none; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
-}
-
-.receipt-placeholder {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-fg-subtle);
-  font-size: 0.8125rem;
 }
 
 /* AI Smart Entry */
@@ -1750,7 +1741,7 @@ html.theme-switching *::after {
 .group-picker-item.active { background: var(--color-income-bg); }
 
 /* Rows and small controls: lighter tint, no extra blur */
-.list-row, .leaderboard-row:not(.leaderboard-you), .role-switcher, .header-group, .txn-tabs, .receipt-placeholder {
+.list-row, .leaderboard-row:not(.leaderboard-you), .role-switcher, .header-group, .txn-tabs {
   background: var(--glass-bg-soft);
   border-color: var(--glass-border);
 }

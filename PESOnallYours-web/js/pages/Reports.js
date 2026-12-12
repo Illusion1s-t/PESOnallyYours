@@ -205,7 +205,6 @@ function actionsHtml(monthKey) {
       </div>
       <div class="report-actions">
         <button class="btn btn-ghost" data-action="export-csv">Export CSV</button>
-        <button class="btn btn-ghost" data-action="export-pdf">Export PDF</button>
         ${canPublish ? `
           <div class="remember-toggle report-publish-toggle">
             <input type="checkbox" id="report-publish" ${pub ? 'checked' : ''}>
@@ -299,7 +298,6 @@ export const Reports = {
     root.addEventListener('click', e => {
       const action = e.target.closest('[data-action]')?.dataset.action;
       if (action === 'export-csv') downloadCsv(this._selected, monthKeyToLabel(this._selected));
-      if (action === 'export-pdf') toast.info('PDF export is a demo — the CSV download is the real one.');
     });
 
     wire(this._selected);
